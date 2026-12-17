@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>{% if code %}Air Meet — {{ code }}{% else %}Air Meet{% endif %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body class="{% if code %}page-room{% else %}page-home{% endif %}">
+
+  <!-- Icon sprite -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-mic" viewBox="0 0 24 24">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <path d="M12 19v3" />
+    </symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24">
+      <path d="m2 2 20 20" />
+      <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+      <path d="M5 10v2a7 7 0 0 0 12 5" />
+      <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+      <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+      <path d="M12 19v3" />
+    </symbol>
+    <symbol id="i-video" viewBox="0 0 24 24">
+      <path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.87a.5.5 0 0 0-.75-.43L16 10.5" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+    </symbol>
+    <symbol id="i-video-off" viewBox="0 0 24 24">
+      <path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.25-3.06a.5.5 0 0 1 .75.43v8.2" />
+      <path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" />
+      <path d="m2 2 20 20" />
+    </symbol>
+    <symbol id="i-video-plus" viewBox="0 0 24 24">
+      <path d="m16 13 5.22 3.48a.5.5 0 0 0 .78-.42V7.87a.5.5 0 0 0-.75-.43L16 10.5" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+      <path d="M9 9v6" />
+      <path d="M6 12h6" />
+    </symbol>
+    <symbol id="i-present" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M12 17v4" />
+      <path d="M8 21h8" />
+      <path d="m9 10 3-3 3 3" />
+      <path d="M12 13V7" />
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24">
+      <path d="M18 11V6a2 2 0 0 0-4 0" />
+      <path d="M14 10V4a2 2 0 0 0-4 0v2" />
+      <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+    </symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24">
+      <path
+        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z" />
+    </symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+    </symbol>
+    <symbol id="i-users" viewBox="0 0 24 24">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24">
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="M10 9.5a2.5 2.5 0 0 0-4 2v1a2.5 2.5 0 0 0 4 2" />
+      <path d="M18 9.5a2.5 2.5 0 0 0-4 2v1a2.5 2.5 0 0 0 4 2" />
+    </symbol>
+    <symbol id="i-mood" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+      <line x1="9" y1="9" x2="9.01" y2="9" />
+      <line x1="15" y1="9" x2="15.01" y2="9" />
+    </symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24">
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="M6 8h.01" />
+      <path d="M10 8h.01" />
+      <path d="M14 8h.01" />
+      <path d="M18 8h.01" />
+      <path d="M8 12h.01" />
+      <path d="M12 12h.01" />
+      <path d="M16 12h.01" />
+      <path d="M7 16h10" />
+    </symbol>
+    <symbol id="i-more" viewBox="0 0 24 24">
+      <circle cx="12" cy="5" r="1.5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="12" cy="19" r="1.5" />
+    </symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24">
+      <rect x="3" y="11" width="18" height="11" rx="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+    </symbol>
+    <symbol id="i-record" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+    </symbol>
+    <symbol id="i-blur" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5" stroke-dasharray="2 3" />
+      <circle cx="12" cy="10" r="2.6" />
+      <path d="M7 17.5a5.2 5.2 0 0 1 10 0" />
+    </symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24">
+      <path d="M2 10v3" />
+      <path d="M6 6v11" />
+      <path d="M10 3v18" />
+      <path d="M14 8v7" />
+      <path d="M18 5v13" />
+      <path d="M22 10v3" />
+    </symbol>
+    <symbol id="i-power" viewBox="0 0 24 24">
+      <path d="M12 2v10" />
+      <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+    </symbol>
+    <symbol id="i-send" viewBox="0 0 24 24">
+      <path d="m22 2-7 20-4-9-9-4Z" />
+      <path d="M22 2 11 13" />
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+      <path d="M8 16H3v5" />
+    </symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="13" height="13" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path
+        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z" />
+      <path d="m9 12 2 2 4-4" />
+    </symbol>
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </symbol>
+    <symbol id="i-chevron-l" viewBox="0 0 24 24">
+      <path d="m15 18-6-6 6-6" />
+    </symbol>
+    <symbol id="i-chevron-r" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6" />
+    </symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24">
+      <path d="M12 17v5" />
+      <path
+        d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" />
+      <path
+        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+    </symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24">
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </symbol>
+  </svg>
+
+  {% if not code %}
+  <header class="meet-header">
+    <a href="/" class="meet-brand" aria-label="Air Meet Home">
+      <span class="meet-logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32">
+          <rect x="2" y="7" width="22" height="22" rx="4" fill="#00832d" />
+          <path d="M15 7h9v11H15z" fill="#0066da" />
+          <path d="M2 18h13v11H6a4 4 0 0 1-4-4v-7z" fill="#ffba00" />
+          <path d="M24 14l9-6.5a1.5 1.5 0 0 1 2.4 1.2v18.6a1.5 1.5 0 0 1-2.4 1.2L24 22V14z" fill="#00ac47" />
+        </svg>
+      </span>
+      <span class="meet-wordmark"><strong>Air</strong> Meet</span>
+    </a>
+    <div class="meet-header-right">
+      <span id="home-datetime" class="header-datetime"></span>
+    </div>
+  </header>
+
+  <main class="meet-home">
+    <section class="home-left">
+      <h1>Video calls and meetings for everyone</h1>
+      <p class="home-sub">Connect, collaborate, and celebrate from anywhere with Air Meet</p>
+
+      <div class="home-actions-row">
+        <div class="new-meeting-wrap">
+          <button type="button" id="new-meeting-btn" class="gm-btn gm-btn-primary">
+            <svg class="ic">
+              <use href="#i-video-plus" />
+            </svg> New meeting
+          </button>
+          <div id="new-meeting-menu" class="gm-menu" hidden>
+            <button type="button" id="menu-instant">
+              <svg class="ic">
+                <use href="#i-video-plus" />
+              </svg>
+              <span>Start an instant meeting</span>
+            </button>
+            <button type="button" id="menu-passcode">
+              <svg class="ic">
+                <use href="#i-lock" />
+              </svg>
+              <span>Create with passcode</span>
+            </button>
+            <button type="button" id="menu-schedule">
+              <svg class="ic">
+                <use href="#i-calendar" />
+              </svg>
+              <span>Schedule a meeting</span>
+            </button>
+          </div>
+        </div>
+
+        <form action="/" class="join-inline" id="join-form">
+          <div class="code-input-wrap">
+            <svg class="ic input-ic">
+              <use href="#i-keyboard" />
+            </svg>
+            <input id="meeting-code" name="code" placeholder="Enter a code or link" autocomplete="off" required>
+          </div>
+          <button type="submit" id="join-btn" class="gm-btn-text" disabled>Join</button>
+        </form>
+      </div>
+
+      <form method="post" action="/new" id="create-meeting" class="create-options-card" hidden>
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <div class="options-head">
+          <strong id="options-title">Meeting options</strong>
+          <button type="button" id="close-options" class="gm-icon-btn" aria-label="Close options"><svg class="ic">
+              <use href="#i-close" />
+            </svg></button>
+        </div>
+        <label class="switch-row">
+          <span><strong>Require passcode</strong><small>Guests must enter this passcode to join</small></span>
+          <input type="checkbox" name="protected" value="1" id="protected">
+        </label>
+        <div id="passcode-create" hidden>
+          <label for="passcode">Meeting passcode</label>
+          <div class="input-action">
+            <input id="passcode" name="passcode" maxlength="12" pattern="[A-Za-z0-9]{6,12}"
+              placeholder="6-12 characters">
+            <button type="button" id="generate-passcode" class="gm-icon-btn" aria-label="Generate passcode"
+              title="Generate passcode"><svg class="ic">
+                <use href="#i-refresh" />
+              </svg></button>
+          </div>
+        </div>
+        <div id="schedule-fields" hidden>
+          <div class="sched-row">
+            <label>Date
+              <input id="sched-date" type="date">
+            </label>
+            <label>Time (12-hour)
+              <div class="time-12h">
+                <select id="sched-hour" aria-label="Hour">
+                  <option value="1">01</option><option value="2">02</option><option value="3">03</option>
+                  <option value="4">04</option><option value="5">05</option><option value="6">06</option>
+                  <option value="7">07</option><option value="8">08</option><option value="9">09</option>
+                  <option value="10">10</option><option value="11">11</option><option value="12" selected>12</option>
+                </select>
+                <span>:</span>
+                <select id="sched-min" aria-label="Minute">
+                  <option value="0">00</option><option value="5">05</option><option value="10">10</option>
+                  <option value="15">15</option><option value="20">20</option><option value="25">25</option>
+                  <option value="30" selected>30</option><option value="35">35</option><option value="40">40</option>
+                  <option value="45">45</option><option value="50">50</option><option value="55">55</option>
+                </select>
+                <select id="sched-ampm" aria-label="AM or PM">
+                  <option value="AM">AM</option>
+                  <option value="PM" selected>PM</option>
+                </select>
+              </div>
+            </label>
+          </div>
+          <label>Timezone
+            <select id="timezone" name="timezone">
+              <option value="Asia/Kolkata" selected>IST — India Standard Time (UTC+05:30)</option>
+              <option value="UTC">UTC — Coordinated Universal Time (UTC+00:00)</option>
+              <option value="America/New_York">EST/EDT — US Eastern (New York)</option>
+              <option value="America/Chicago">CST/CDT — US Central (Chicago)</option>
+              <option value="America/Los_Angeles">PST/PDT — US Pacific (Los Angeles)</option>
+              <option value="Europe/London">GMT/BST — UK (London)</option>
+              <option value="Europe/Paris">CET/CEST — Central Europe (Paris)</option>
+              <option value="Asia/Dubai">GST — Gulf Standard Time (Dubai)</option>
+              <option value="Asia/Singapore">SGT — Singapore Time</option>
+              <option value="Asia/Tokyo">JST — Japan Standard Time (Tokyo)</option>
+              <option value="Australia/Sydney">AEST/AEDT — Australia (Sydney)</option>
+            </select>
+          </label>
+          <p id="tz-preview" class="tz-preview"></p>
+          <input id="scheduled-for-utc" name="scheduled_for" type="hidden">
+        </div>
+        <div id="attendees-wrap">
+          <label for="attendees">Invite attendees (optional emails, comma separated)
+            <textarea id="attendees" name="attendees" rows="2" placeholder="alice@example.com, bob@example.com"></textarea>
+          </label>
+          <small class="field-hint">Invites &amp; 15-min reminders are sent in the background via Celery &amp; Redis.</small>
+        </div>
+        <div class="options-footer">
+          <button type="submit" id="submit-start" class="gm-btn gm-btn-primary" name="action" value="start">Start
+            meeting</button>
+          <button type="submit" id="submit-schedule" class="gm-btn gm-btn-primary" name="action" value="schedule"
+            hidden>Schedule meeting</button>
+        </div>
+      </form>
+
+    </section>
+
+  </main>
+  <script src="/static/home.js"></script>
+
+  {% else %}
+  <!-- LOBBY VIEW -->
+  <div id="lobby-shell">
+    <header class="meet-header">
+      <a href="/" class="meet-brand" aria-label="Air Meet Home">
+        <span class="meet-logo-badge" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <rect x="2" y="7" width="22" height="22" rx="4" fill="#00832d" />
+            <path d="M15 7h9v11H15z" fill="#0066da" />
+            <path d="M2 18h13v11H6a4 4 0 0 1-4-4v-7z" fill="#ffba00" />
+            <path d="M24 14l9-6.5a1.5 1.5 0 0 1 2.4 1.2v18.6a1.5 1.5 0 0 1-2.4 1.2L24 22V14z" fill="#00ac47" />
+          </svg>
+        </span>
+        <span class="meet-wordmark"><strong>Air</strong> Meet</span>
+      </a>
+      <div class="meet-header-right">
+        <span class="header-pill">Code: <strong>{{ code }}</strong></span>
+      </div>
+    </header>
+
+    <form id="lobby" class="lobby-grid" data-code="{{ code }}" data-csrf="{{ session.csrf }}"
+      data-verify="{{ 1 if verify else 0 }}" data-passcode="{{ passcode }}"
+      data-protected="{{ 1 if protected else 0 }}">
+      <div class="lobby-media-col">
+        <div class="preview-wrap" id="preview-wrap">
+          <video id="preview" autoplay muted playsinline></video>
+          <div class="preview-avatar" id="preview-avatar" hidden>G</div>
+          <div class="preview-controls">
+            <button type="button" id="lobby-mic" class="lobby-ctrl" aria-label="Mute microphone" aria-pressed="false"
+              title="Mute microphone">
+              <svg class="ic ic-a">
+                <use href="#i-mic" />
+              </svg><svg class="ic ic-b">
+                <use href="#i-mic-off" />
+              </svg>
+            </button>
+            <button type="button" id="lobby-cam" class="lobby-ctrl" aria-label="Turn off camera" aria-pressed="false"
+              title="Turn off camera">
+              <svg class="ic ic-a">
+                <use href="#i-video" />
+              </svg><svg class="ic ic-b">
+                <use href="#i-video-off" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="device-grid">
+          <label class="device-pill">
+            <svg class="ic">
+              <use href="#i-mic" />
+            </svg>
+            <select id="microphone" aria-label="Microphone"></select>
+          </label>
+          <label class="device-pill">
+            <svg class="ic">
+              <use href="#i-video" />
+            </svg>
+            <select id="camera" aria-label="Camera"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="lobby-form-col">
+        <h1>Ready to join?</h1>
+        {% if scheduled_at %}<p id="schedule-notice" class="schedule-notice" data-scheduled-at="{{ scheduled_at }}" data-timezone="{{ timezone }}"><svg
+            class="ic">
+            <use href="#i-calendar" />
+          </svg><span>Scheduled for <time></time></span></p>{% endif %}
+        <div class="lobby-fields">
+          <label>Your name
+            <input id="name" placeholder="Enter your name" maxlength="40" required>
+          </label>
+          <label>Email address
+            <input id="email" type="email" placeholder="you@example.com" maxlength="254" required>
+          </label>
+          {% if protected and not passcode %}
+          <label id="passcode-lobby-wrap">Meeting passcode
+            <input id="meeting-passcode" minlength="6" maxlength="12" autocomplete="off" placeholder="Enter passcode"
+              required>
+          </label>
+          {% endif %}
+        </div>
+        <button type="submit" class="gm-btn gm-btn-primary join-btn" id="lobby-join-btn">Join now</button>
+        <p id="error" role="alert"></p>
+      </div>
+    </form>
+  </div>
+
+  <!-- IN-CALL VIEW -->
+  <div id="call" hidden>
+    <p id="status" role="alert" hidden></p>
+    <div id="toast" role="status" hidden></div>
+
+    <main class="call-stage">
+      <div class="stage-area">
+        <div id="grid"></div>
+        <div id="reactions-layer" aria-hidden="true"></div>
+        <div id="captions" aria-live="polite" hidden></div>
+      </div>
+
+      <aside id="side-panel" hidden>
+        <div class="panel-head">
+          <h2 id="panel-title">People</h2>
+          <button type="button" id="close-panel" class="gm-icon-btn" aria-label="Close panel"><svg class="ic">
+              <use href="#i-close" />
+            </svg></button>
+        </div>
+
+        <div id="tab-details" class="panel-tab" hidden>
+          <div class="details-card">
+            <h3>Joining info</h3>
+            <p class="details-link-text" id="panel-link"></p>
+            <p id="panel-passcode" class="passcode-pill" hidden></p>
+            <button type="button" id="panel-copy" class="gm-btn gm-btn-tonal"><svg class="ic">
+                <use href="#i-copy" />
+              </svg>Copy joining info</button>
+          </div>
+          <div id="panel-host-box" class="details-card" hidden>
+            <h3>Host controls</h3>
+            <button type="button" id="panel-lock" class="panel-action" aria-pressed="false"><svg class="ic">
+                <use href="#i-lock" />
+              </svg><span>Lock meeting</span></button>
+            <button type="button" id="panel-muteall" class="panel-action"><svg class="ic">
+                <use href="#i-mic-off" />
+              </svg><span>Mute everyone</span></button>
+            <button type="button" id="panel-end" class="panel-action danger"><svg class="ic">
+                <use href="#i-power" />
+              </svg><span>End meeting for all</span></button>
+          </div>
+        </div>
+
+        <div id="tab-people" class="panel-tab" hidden>
+          <div id="waiting"></div>
+          <div class="people-head-row">
+            <p class="panel-subhead">In call (<span id="roster-count">1</span>)</p>
+            <button type="button" id="lower-all-btn" class="gm-btn-text-sm" hidden>Lower all hands</button>
+          </div>
+          <ul id="people" aria-label="Participants"></ul>
+        </div>
+
+        <div id="tab-chat" class="panel-tab" hidden>
+          <p class="chat-notice">Messages can only be seen by people in the call and are deleted when the call ends.</p>
+          <div id="log"></div>
+          <form id="chat">
+            <input placeholder="Send a message to everyone" maxlength="500" aria-label="Send a message">
+            <button type="submit" class="icon-btn" aria-label="Send" title="Send"><svg class="ic">
+                <use href="#i-send" />
+              </svg></button>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <nav class="meet-bar" aria-label="Call controls">
+      <div class="bar-left">
+        <span id="call-time"></span>
+        <span class="bar-sep" aria-hidden="true">|</span>
+        <button type="button" id="copy-code-pill" class="code-pill" title="Copy meeting code">{{ code }}</button>
+        <span id="security-badge" class="security-badge" title="Encrypted transport &amp; admission control">
+          <svg class="ic">
+            <use href="#i-shield" />
+          </svg>
+          <span id="security-text">Protected</span>
+        </span>
+      </div>
+
+      <div class="bar-center">
+        <button type="button" id="mic" class="icon-control" aria-label="Mute microphone" title="Mute microphone"
+          aria-pressed="false">
+          <svg class="ic ic-a">
+            <use href="#i-mic" />
+          </svg><svg class="ic ic-b">
+            <use href="#i-mic-off" />
+          </svg>
+        </button>
+        <button type="button" id="cam" class="icon-control" aria-label="Turn off camera" title="Turn off camera"
+          aria-pressed="false">
+          <svg class="ic ic-a">
+            <use href="#i-video" />
+          </svg><svg class="ic ic-b">
+            <use href="#i-video-off" />
+          </svg>
+        </button>
+        <button type="button" id="cc" class="icon-control" aria-label="Turn on captions" title="Turn on captions"
+          aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-cc" />
+          </svg>
+        </button>
+        <div class="react-wrap">
+          <button type="button" id="react-btn" class="icon-control" aria-label="Send a reaction" title="Send a reaction"
+            aria-expanded="false">
+            <svg class="ic">
+              <use href="#i-mood" />
+            </svg>
+          </button>
+          <div id="react-popover" class="react-popover" hidden>
+            <button class="react" type="button" aria-label="Thumbs up">👍</button>
+            <button class="react" type="button" aria-label="Clap">👏</button>
+            <button class="react" type="button" aria-label="Laugh">😂</button>
+            <button class="react" type="button" aria-label="Celebrate">🎉</button>
+            <button class="react" type="button" aria-label="Heart">❤️</button>
+            <button class="react" type="button" aria-label="Surprised">😮</button>
+            <button class="react" type="button" aria-label="Sad">😢</button>
+          </div>
+        </div>
+        <button type="button" id="share" class="icon-control" aria-label="Present now" title="Present now"
+          aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-present" />
+          </svg>
+        </button>
+        <button type="button" id="hand" class="icon-control" aria-label="Raise hand" title="Raise hand"
+          aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-hand" />
+          </svg>
+        </button>
+
+        <details id="more">
+          <summary class="icon-control" aria-label="More options" title="More options"><svg class="ic">
+              <use href="#i-more" />
+            </svg></summary>
+          <div>
+            <button type="button" id="layout" aria-pressed="false"><svg class="ic">
+                <use href="#i-grid" />
+              </svg><span>Spotlight layout</span></button>
+            <button type="button" id="fullscreen" aria-pressed="false"><svg class="ic">
+                <use href="#i-maximize" />
+              </svg><span>Full screen</span></button>
+            <button type="button" id="blur" aria-pressed="false"><svg class="ic">
+                <use href="#i-blur" />
+              </svg><span>Blur background</span></button>
+            <button type="button" id="noise" aria-pressed="true"><svg class="ic">
+                <use href="#i-wave" />
+              </svg><span>Noise cancellation</span></button>
+            <button type="button" id="record" aria-pressed="false"><svg class="ic">
+                <use href="#i-record" />
+              </svg><span>Record meeting</span></button>
+            <button type="button" id="open-settings"><svg class="ic">
+                <use href="#i-settings" />
+              </svg><span>Settings</span></button>
+            <button type="button" id="open-shortcuts"><svg class="ic">
+                <use href="#i-keyboard" />
+              </svg><span>Keyboard shortcuts</span></button>
+            <button type="button" id="invite"><svg class="ic">
+                <use href="#i-link" />
+              </svg><span>Invite people</span></button>
+            <button type="button" id="lock" aria-pressed="false" hidden><svg class="ic">
+                <use href="#i-lock" />
+              </svg><span>Lock meeting</span></button>
+            <button type="button" id="muteall" hidden><svg class="ic">
+                <use href="#i-mic-off" />
+              </svg><span>Mute everyone</span></button>
+            <button type="button" id="end" hidden><svg class="ic">
+                <use href="#i-power" />
+              </svg><span>End meeting for all</span></button>
+          </div>
+        </details>
+
+        <button type="button" id="leave" aria-label="Leave call" title="Leave call"><svg class="ic">
+            <use href="#i-phone" />
+          </svg></button>
+      </div>
+
+      <div class="bar-right">
+        <button type="button" id="btn-details" class="bar-info-btn" aria-label="Meeting details" title="Meeting details"
+          aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-info" />
+          </svg>
+        </button>
+        <button type="button" id="btn-people" class="bar-info-btn" aria-label="People" title="People"
+          aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-users" />
+          </svg>
+          <span id="people-badge" class="badge-count">1</span>
+          <span id="knock-dot" class="badge-dot" hidden></span>
+        </button>
+        <button type="button" id="btn-chat" class="bar-info-btn" aria-label="Chat with everyone"
+          title="Chat with everyone" aria-pressed="false">
+          <svg class="ic">
+            <use href="#i-chat" />
+          </svg>
+          <span id="chat-dot" class="badge-dot" hidden></span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MEETING ENDED VIEW -->
+  <div id="ended-screen" class="ended-screen" hidden>
+    <div class="ended-card">
+      <h1>You left the meeting</h1>
+      <p class="ended-sub" id="ended-reason">Thanks for using Air Meet.</p>
+      <div class="ended-actions">
+        <button type="button" id="rejoin-btn" class="gm-btn gm-btn-outline">Rejoin</button>
+        <a href="/" class="gm-btn gm-btn-primary">Return to home screen</a>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="share-box">
+    <p class="eyebrow">Invite people</p>
+    <h2>Your meeting's ready</h2>
+    <input id="link" readonly aria-label="Invite link">
+    <p id="share-passcode" class="passcode-pill" hidden></p>
+    <div id="invite-email-wrap" class="invite-email-wrap" hidden>
+      <label for="invite-emails-input">Add attendees by email</label>
+      <div class="input-action">
+        <input id="invite-emails-input" placeholder="alice@example.com, bob@example.com">
+        <button type="button" id="send-invites-btn" class="gm-btn gm-btn-tonal">Send</button>
+      </div>
+    </div>
+    <div class="share-actions">
+      <button type="button" id="copy" class="gm-btn gm-btn-primary"><svg class="ic">
+          <use href="#i-copy" />
+        </svg>Copy link</button>
+      <button type="button" id="native"><svg class="ic">
+          <use href="#i-link" />
+        </svg>Share</button>
+      <a id="whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a id="mail">Email</a>
+      <input id="start" type="datetime-local" aria-label="Meeting start" hidden>
+      <button type="button" id="schedule" hidden>Schedule (.ics)</button>
+      <form method="dialog"><button class="gm-btn-text">Close</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="settings-box">
+    <p class="eyebrow">Audio &amp; Video</p>
+    <h2>Settings</h2>
+    <div class="settings-fields">
+      <label>Microphone
+        <select id="call-mic-select" aria-label="Microphone"></select>
+      </label>
+      <label>Camera
+        <select id="call-cam-select" aria-label="Camera"></select>
+      </label>
+      <label id="speaker-wrap">Speakers
+        <select id="call-spk-select" aria-label="Speakers"></select>
+      </label>
+    </div>
+    <div class="share-actions">
+      <form method="dialog"><button class="gm-btn gm-btn-primary">Done</button></form>
+    </div>
+  </dialog>
+
+  <dialog id="shortcuts-box">
+    <p class="eyebrow">Quick actions</p>
+    <h2>Keyboard shortcuts</h2>
+    <ul class="shortcuts-list">
+      <li><span>Mute / unmute microphone</span><kbd>Ctrl + D</kbd></li>
+      <li><span>Turn camera on / off</span><kbd>Ctrl + E</kbd></li>
+      <li><span>Toggle live captions</span><kbd>C</kbd></li>
+      <li><span>Raise / lower hand</span><kbd>Shift + H</kbd></li>
+      <li><span>Show keyboard shortcuts</span><kbd>?</kbd></li>
+    </ul>
+    <div class="share-actions">
+      <form method="dialog"><button class="gm-btn gm-btn-primary">Close</button></form>
+    </div>
+  </dialog>
+
+  <script src="/static/socket.io.min.js"></script>
+  <script src="/static/livekit-client.umd.js"></script>
+  <script src="/static/app.js"></script>
+  {% endif %}
+</body>
+
+</html>

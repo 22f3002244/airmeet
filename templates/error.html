@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ title }}{% endblock %} — Air Meet</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body class="page-home">
+  <header class="meet-header">
+    <a href="/" class="meet-brand" aria-label="Air Meet Home">
+      <span class="meet-logo-badge" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32">
+          <rect x="2" y="7" width="22" height="22" rx="4" fill="#00832d" />
+          <path d="M15 7h9v11H15z" fill="#0066da" />
+          <path d="M2 18h13v11H6a4 4 0 0 1-4-4v-7z" fill="#ffba00" />
+          <path d="M24 14l9-6.5a1.5 1.5 0 0 1 2.4 1.2v18.6a1.5 1.5 0 0 1-2.4 1.2L24 22V14z" fill="#00ac47" />
+        </svg>
+      </span>
+      <span class="meet-wordmark"><strong>Air</strong> Meet</span>
+    </a>
+  </header>
+  <main class="ended-screen">
+    <div class="ended-card">
+      <span class="header-pill">Error {% block code %}{{ code or "Error" }}{% endblock %}</span>
+      <h1>{% block heading %}{{ title }}{% endblock %}</h1>
+      <p class="ended-sub">{% block message %}{{ message }}{% endblock %}</p>
+      <div class="ended-actions">
+        {% block actions %}
+        <a href="/" class="gm-btn gm-btn-primary">Return to home screen</a>
+        {% endblock %}
+      </div>
+    </div>
+  </main>
+</body>
+
+</html>

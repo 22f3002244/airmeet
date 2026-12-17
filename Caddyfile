@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+	handle {
+		reverse_proxy app:5000
+	}
+}
