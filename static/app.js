@@ -427,6 +427,8 @@ lobbyEl.onsubmit = async e => {
     if (host && pc) lobbyEl.dataset.passcode = pc;
     $("lock").hidden = $("muteall").hidden = $("end").hidden = !host;
     $("panel-host-box").hidden = !host;
+    if ($("panel-ai-blocker")) $("panel-ai-blocker").hidden = !host;
+    if (host) refreshAiBlocker();
     if ($("invite-email-wrap")) $("invite-email-wrap").hidden = !host;
     $("lock").setAttribute("aria-pressed", locked);
     $("panel-lock").setAttribute("aria-pressed", locked);
@@ -458,6 +460,23 @@ lobbyEl.onsubmit = async e => {
   socket.on("react", ({ id, value }) => showFloatingReaction(value));
   socket.on("caption", ({ name: speaker, text }) => showCaption(speaker, text));
   socket.on("knock", data => { playChime(587.33, 783.99); knock(data); });
+  socket.on("ai_blocker_status", payload => renderAiBlocker(payload));
+  socket.on("ai_blocker_enforce", data => {
+    const banner = $("ai-blocker-banner");
+    if (!banner) return;
+    if (!data || !data.enabled || data.verified) {
+      banner.hidden = true;
+      if (data?.verified) toast("AI Blocker verified on your device");
+      return;
+    }
+    banner.hidden = false;
+    $("ai-blocker-banner-text").textContent = `AI Blocker active for your IP (${data.ip || "device"}). Run AirBind to block ${data.blocked_domains_count || 34} AI domains:`;
+    if (data.scripts) {
+      if ($("cand-script-win")) $("cand-script-win").href = data.scripts.windows;
+      if ($("cand-script-mac")) $("cand-script-mac").href = data.scripts.macos;
+      if ($("cand-script-linux")) $("cand-script-linux").href = data.scripts.linux;
+    }
+  });
   socket.on("scheduled", start => {
     const stamp = s => new Date(s * 1000).toISOString().replace(/[-:]|\.\d{3}/g, "");
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Air//EN", "BEGIN:VEVENT", "UID:" + code,
@@ -709,6 +728,94 @@ const triggerEnd = () => confirm("End the meeting for everyone?") && socket.emit
 $("lock").onclick = $("panel-lock").onclick = toggleLock;
 $("muteall").onclick = $("panel-muteall").onclick = triggerMuteAll;
 $("end").onclick = $("panel-end").onclick = triggerEnd;
+
+// AI Blocker (AirBind) host controls
+function renderAiBlocker(data) {
+  if (!data || !$("panel-ai-blocker")) return;
+  const toggleBtn = $("ai-blocker-toggle");
+  const reqBtn = $("ai-blocker-require");
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-pressed", String(!!data.enabled));
+    toggleBtn.querySelector("span").textContent = data.enabled ? "Auto-block AI on logged IPs: ON" : "Auto-block AI on logged IPs: OFF";
+  }
+  if (reqBtn) {
+    reqBtn.setAttribute("aria-pressed", String(!!data.require_verified));
+    reqBtn.querySelector("span").textContent = data.require_verified ? "Require verified AI block: ON" : "Require verified AI block: OFF";
+  }
+  if ($("ai-script-win")) $("ai-script-win").href = `/r/${code}/ai-blocker/script/windows`;
+  if ($("ai-script-mac")) $("ai-script-mac").href = `/r/${code}/ai-blocker/script/macos`;
+  if ($("ai-script-linux")) $("ai-script-linux").href = `/r/${code}/ai-blocker/script/linux`;
+  const list = $("ai-blocker-devices");
+  if (!list) return;
+  list.replaceChildren();
+  const devices = data.devices || [];
+  if (!devices.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "No candidate IPs logged yet.";
+    list.append(empty);
+    return;
+  }
+  for (const dev of devices) {
+    const li = document.createElement("li");
+    const info = document.createElement("span");
+    const who = dev.name || dev.email || "Candidate";
+    info.textContent = `${who} (${dev.ip}) `;
+    const badge = document.createElement("span");
+    badge.className = `ai-status-badge ${dev.status || "unverified"}`;
+    badge.textContent = dev.status === "verified" ? "VERIFIED" : (dev.status === "ip_blocked" ? "IP BLOCKED" : "UNVERIFIED");
+    info.append(badge);
+    li.append(info);
+    if (dev.status !== "verified") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gm-btn-text-sm";
+      btn.textContent = "Block IP";
+      btn.onclick = () => postAiBlocker({ action: "block_ip", ip: dev.ip });
+      li.append(btn);
+    }
+    list.append(li);
+  }
+}
+
+async function refreshAiBlocker() {
+  if (!code || !isHost) return;
+  try {
+    const r = await fetch(`/r/${code}/ai-blocker`);
+    if (r.ok) renderAiBlocker(await r.json());
+  } catch {}
+}
+
+async function postAiBlocker(body) {
+  if (!code || !isHost) return;
+  try {
+    const r = await fetch(`/r/${code}/ai-blocker`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF": lobbyEl.dataset.csrf },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      renderAiBlocker(data);
+      toast("AI Blocker updated");
+    }
+  } catch {}
+}
+
+if ($("ai-blocker-toggle")) {
+  $("ai-blocker-toggle").onclick = () => {
+    const on = $("ai-blocker-toggle").getAttribute("aria-pressed") === "true";
+    postAiBlocker({ enabled: !on });
+  };
+}
+if ($("ai-blocker-require")) {
+  $("ai-blocker-require").onclick = () => {
+    const on = $("ai-blocker-require").getAttribute("aria-pressed") === "true";
+    postAiBlocker({ require_verified: !on });
+  };
+}
+if ($("ai-blocker-block-all")) {
+  $("ai-blocker-block-all").onclick = () => postAiBlocker({ action: "block_all" });
+}
 
 // Raise hand
 $("hand").onclick = e => {
@@ -1077,18 +1184,44 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 // Mid-call Settings modal (Camera, Mic, Speakers)
+let selectedSinkId = "";
+
 async function populateCallSettings() {
-  const devices = await navigator.mediaDevices?.enumerateDevices() || [];
+  let devices = [];
+  try {
+    devices = await navigator.mediaDevices?.enumerateDevices() || [];
+  } catch {
+    devices = [];
+  }
   const curAudio = track("audio")?.getSettings().deviceId;
   const curVideo = track("video")?.getSettings().deviceId;
-  $("call-mic-select").replaceChildren(...devices.filter(d => d.kind === "audioinput").map((d, i) =>
-    new Option(d.label || `Microphone ${i + 1}`, d.deviceId, false, d.deviceId === curAudio)));
-  $("call-cam-select").replaceChildren(...devices.filter(d => d.kind === "videoinput").map((d, i) =>
-    new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === curVideo)));
+  const mics = devices.filter(d => d.kind === "audioinput");
+  const cams = devices.filter(d => d.kind === "videoinput");
   const speakers = devices.filter(d => d.kind === "audiooutput");
+
+  const micSel = $("call-mic-select");
+  const camSel = $("call-cam-select");
+  const spkSel = $("call-spk-select");
+
+  micSel.disabled = mics.length === 0;
+  micSel.replaceChildren(...(mics.length
+    ? mics.map((d, i) => new Option(d.label || `Microphone ${i + 1}`, d.deviceId, false, d.deviceId === curAudio))
+    : [new Option("No microphone found", "")]));
+
+  camSel.disabled = cams.length === 0;
+  camSel.replaceChildren(...(cams.length
+    ? cams.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === curVideo))
+    : [new Option("No camera found", "")]));
+
   $("speaker-wrap").hidden = speakers.length === 0 || !("setSinkId" in HTMLMediaElement.prototype);
-  $("call-spk-select").replaceChildren(...speakers.map((d, i) =>
-    new Option(d.label || `Speaker ${i + 1}`, d.deviceId)));
+  spkSel.replaceChildren(...speakers.map((d, i) =>
+    new Option(d.label || `Speaker ${i + 1}`, d.deviceId, false, d.deviceId === selectedSinkId)));
+}
+
+for (const dlg of document.querySelectorAll("dialog")) {
+  dlg.addEventListener("click", e => {
+    if (e.target === dlg) dlg.close();
+  });
 }
 
 $("open-settings").onclick = async () => {
@@ -1102,30 +1235,44 @@ $("open-shortcuts").onclick = () => {
 };
 
 $("call-mic-select").onchange = async e => {
-  const old = track("audio");
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: e.target.value } } });
-  const next = stream.getAudioTracks()[0];
-  if (old) { next.enabled = old.enabled; old.stop(); local.removeTrack(old); }
-  local.addTrack(next);
-  if (room) await send("audio", next);
-  if (useP2P) p2pReplaceTrack("audio", next);
-  toast("Microphone updated");
+  if (!e.target.value) return;
+  try {
+    const old = track("audio");
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: e.target.value } } });
+    const next = stream.getAudioTracks()[0];
+    if (!local) local = new MediaStream();
+    if (old) { next.enabled = old.enabled; old.stop(); local.removeTrack(old); }
+    local.addTrack(next);
+    if (room) await send("audio", next);
+    if (useP2P) p2pReplaceTrack("audio", next);
+    toast("Microphone updated");
+  } catch {
+    toast("Unable to switch microphone");
+    await populateCallSettings();
+  }
 };
 $("call-cam-select").onchange = async e => {
-  const old = track("video");
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: e.target.value } } });
-  const next = stream.getVideoTracks()[0];
-  if (old) { next.enabled = old.enabled; old.stop(); local.removeTrack(old); }
-  local.addTrack(next);
-  if (room) await send("video", videoTrack());
-  if (useP2P) p2pReplaceTrack("video", videoTrack());
-  tile("me", localName, blurred || local, true);
-  toast("Camera updated");
+  if (!e.target.value) return;
+  try {
+    const old = track("video");
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: e.target.value } } });
+    const next = stream.getVideoTracks()[0];
+    if (!local) local = new MediaStream();
+    if (old) { next.enabled = old.enabled; old.stop(); local.removeTrack(old); }
+    local.addTrack(next);
+    if (room) await send("video", videoTrack());
+    if (useP2P) p2pReplaceTrack("video", videoTrack());
+    tile("me", localName, blurred || local, true);
+    toast("Camera updated");
+  } catch {
+    toast("Unable to switch camera");
+    await populateCallSettings();
+  }
 };
 $("call-spk-select").onchange = async e => {
-  const sinkId = e.target.value;
-  for (const a of document.querySelectorAll("#grid audio")) {
-    if (a.setSinkId) await a.setSinkId(sinkId).catch(() => { });
+  selectedSinkId = e.target.value;
+  for (const el of document.querySelectorAll("#grid audio, #grid video")) {
+    if (el.setSinkId) await el.setSinkId(selectedSinkId).catch(() => { });
   }
   toast("Speaker updated");
 };

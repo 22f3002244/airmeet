@@ -433,6 +433,14 @@
   <div id="call" hidden>
     <p id="status" role="alert" hidden></p>
     <div id="toast" role="status" hidden></div>
+    <div id="ai-blocker-banner" class="ai-blocker-banner" role="region" aria-label="AI Blocker" hidden>
+      <span id="ai-blocker-banner-text">AI Blocker is active for this interview.</span>
+      <span id="ai-blocker-banner-links" class="ai-blocker-links">
+        <a id="cand-script-win" target="_blank" rel="noopener">Windows (.ps1)</a>
+        <a id="cand-script-mac" target="_blank" rel="noopener">macOS (.sh)</a>
+        <a id="cand-script-linux" target="_blank" rel="noopener">Linux (.sh)</a>
+      </span>
+    </div>
 
     <main class="call-stage">
       <div class="stage-area">
@@ -469,6 +477,24 @@
             <button type="button" id="panel-end" class="panel-action danger"><svg class="ic">
                 <use href="#i-power" />
               </svg><span>End meeting for all</span></button>
+          </div>
+          <div id="panel-ai-blocker" class="details-card" hidden>
+            <h3>AI Blocker (AirBind)</h3>
+            <p class="details-link-text" id="ai-blocker-summary">Automatically block AI on logged candidate IPs.</p>
+            <button type="button" id="ai-blocker-toggle" class="panel-action" aria-pressed="false">
+              <span>Auto-block AI on logged IPs</span>
+            </button>
+            <button type="button" id="ai-blocker-require" class="panel-action" aria-pressed="false">
+              <span>Require verified AI block to join</span>
+            </button>
+            <button type="button" id="ai-blocker-block-all" class="gm-btn gm-btn-tonal">Block all logged IPs now</button>
+            <div class="ai-blocker-script-row">
+              <span>Candidate script:</span>
+              <a id="ai-script-win" target="_blank" rel="noopener">Windows (.ps1)</a> ·
+              <a id="ai-script-mac" target="_blank" rel="noopener">macOS (.sh)</a> ·
+              <a id="ai-script-linux" target="_blank" rel="noopener">Linux (.sh)</a>
+            </div>
+            <ul id="ai-blocker-devices" class="ai-blocker-devices"></ul>
           </div>
         </div>
 
@@ -671,9 +697,18 @@
     </div>
   </dialog>
 
-  <dialog id="settings-box">
-    <p class="eyebrow">Audio &amp; Video</p>
-    <h2>Settings</h2>
+  <dialog id="settings-box" aria-labelledby="settings-title">
+    <div class="dialog-head">
+      <div>
+        <p class="eyebrow">Audio &amp; Video</p>
+        <h2 id="settings-title">Settings</h2>
+      </div>
+      <form method="dialog">
+        <button class="gm-icon-btn" aria-label="Close settings" title="Close"><svg class="ic">
+            <use href="#i-close" />
+          </svg></button>
+      </form>
+    </div>
     <div class="settings-fields">
       <label>Microphone
         <select id="call-mic-select" aria-label="Microphone"></select>
@@ -685,7 +720,7 @@
         <select id="call-spk-select" aria-label="Speakers"></select>
       </label>
     </div>
-    <div class="share-actions">
+    <div class="share-actions settings-actions">
       <form method="dialog"><button class="gm-btn gm-btn-primary">Done</button></form>
     </div>
   </dialog>

@@ -384,3 +384,109 @@ def test_tasks_write_meeting_log_file(tmp_path):
     with open(path, encoding="utf-8") as fh:
         line = fh.read().strip()
     assert '"ip": "10.0.0.5"' in line
+
+
+def test_ai_blocker_auto_blocks_logged_candidate_ips():
+    http, code = create()
+    with http.session_transaction() as sess:
+        headers = {"X-CSRF": sess["csrf"]}
+    # Non-host cannot access or modify AI blocker
+    assert Air.app.test_client().get(f"/r/{code}/ai-blocker").status_code == 403
+    assert Air.app.test_client().post(f"/r/{code}/ai-blocker", json={"enabled": True}).status_code == 403
+
+    # Host enables auto-blocking for logged IPs
+    res = http.post(f"/r/{code}/ai-blocker", json={"enabled": True}, headers=headers)
+    assert res.status_code == 200
+    assert res.get_json()["enabled"] is True
+
+    # Host joins, then candidate joins (logged with IP)
+    host = join(code, http)
+    got(host)
+    guest = join(code, email="candidate@example.com")
+    assert "waiting" in got(guest)
+
+    blocker_state = http.get(f"/r/{code}/ai-blocker").get_json()
+    assert blocker_state["blocked_domains_count"] >= 34
+    assert len(blocker_state["devices"]) == 1
+    dev = blocker_state["devices"][0]
+    assert dev["ip"] == "127.0.0.1"
+    assert dev["status"] == "ip_blocked"
+    assert dev["method"] == "ip-log-auto-block"
+    assert "127.0.0.1" in blocker_state["ip_rules"]["target_ips"]
+    assert any("chatgpt.com" in r for r in blocker_state["ip_rules"]["iptables"])
+    assert "0.0.0.0 chatgpt.com" in blocker_state["ip_rules"]["hosts_block"]
+
+
+def test_ai_blocker_script_and_require_verified_enforcement():
+    http, code = create()
+    with http.session_transaction() as sess:
+        headers = {"X-CSRF": sess["csrf"]}
+    host = join(code, http)
+    got(host)
+
+    # Host requires verified AI block before candidate can join
+    res = http.post(f"/r/{code}/ai-blocker", json={"enabled": True, "require_verified": True}, headers=headers)
+    assert res.status_code == 200
+    verify_token = res.get_json()["verify_token"]
+
+    # Unverified candidate is denied
+    unverified_guest = join(code, email="cheat@example.com")
+    denied_msg = got(unverified_guest).get("denied", "")
+    assert "AI Blocker verification is required" in denied_msg
+
+    # Candidate downloads AirBind Windows script and verifies device
+    win_script = Air.app.test_client().get(f"/r/{code}/ai-blocker/script/windows")
+    assert win_script.status_code == 200
+    assert "chatgpt.com" in win_script.text
+    assert verify_token in win_script.text
+
+    linux_script = Air.app.test_client().get(f"/r/{code}/ai-blocker/script/linux")
+    assert linux_script.status_code == 200
+    assert "claude.ai" in linux_script.text
+
+    # Invalid token rejected
+    assert Air.app.test_client().post(f"/r/{code}/ai-blocker/verify", json={"token": "bad"}).status_code == 403
+
+    # Valid device verification succeeds and allows candidate to join
+    verify_res = Air.app.test_client().post(
+        f"/r/{code}/ai-blocker/verify",
+        json={"token": verify_token, "os_name": "Windows", "hostname": "CANDIDATE-PC", "blocked_domains_count": 34},
+    )
+    assert verify_res.status_code == 200
+    assert verify_res.get_json()["status"] == "verified"
+
+    verified_guest = join(code, email="candidate@example.com")
+    assert "waiting" in got(verified_guest)
+
+    devices = http.get(f"/r/{code}/ai-blocker").get_json()["devices"]
+    assert devices[0]["status"] == "verified"
+    assert devices[0]["hostname"] == "CANDIDATE-PC"
+
+
+def test_ai_blocker_active_meeting_enforcement_flow():
+    http, code = create()
+    with http.session_transaction() as sess:
+        headers = {"X-CSRF": sess["csrf"]}
+    host = join(code, http)
+    got(host)
+
+    # Candidate joins and is admitted; AI Blocker is enabled by default
+    guest = join(code, email="live@example.com")
+    guest_sid = got(host)["knock"]["id"]
+    host.emit("decide", {"id": guest_sid, "allow": True})
+
+    guest_events = got(guest)
+    assert "ai_blocker_enforce" in guest_events
+    assert guest_events["ai_blocker_enforce"]["enabled"] is True
+    assert guest_events["ai_blocker_enforce"]["verified"] is False
+    assert guest_events["ai_blocker_enforce"]["ip"] == "127.0.0.1"
+
+    # Host triggers block_all during active meeting -> candidate receives updated enforcement
+    res = http.post(f"/r/{code}/ai-blocker", json={"action": "block_all"}, headers=headers)
+    assert res.status_code == 200
+    assert "ai_blocker_enforce" in got(guest)
+
+    # Host turns on require_verified during active meeting -> unverified candidate is disconnected
+    res = http.post(f"/r/{code}/ai-blocker", json={"require_verified": True}, headers=headers)
+    assert res.status_code == 200
+    assert not guest.is_connected()

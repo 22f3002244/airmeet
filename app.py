@@ -16,10 +16,24 @@ from email.message import EmailMessage
 
 import jwt
 
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, session, url_for
 from flask_socketio import SocketIO, disconnect, emit, join_room
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from ai_blocker import (
+    AI_DOMAINS,
+    apply_local_firewall_if_enabled,
+    block_room_ips,
+    build_ip_block_rules,
+    build_posix_script,
+    build_windows_script,
+    get_room_blocker_config,
+    init_ai_blocker_tables,
+    record_device_verification,
+    room_blocker_token,
+    set_room_blocker_config,
+    sync_logged_ips,
+)
 from tasks import enqueue_meeting_emails, enqueue_meeting_log
 
 app = Flask(__name__)
@@ -91,6 +105,7 @@ db.execute(
     "CREATE TABLE IF NOT EXISTS meeting_logs "
     "(id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, room TEXT, event TEXT, sid TEXT, name TEXT, email TEXT, ip TEXT, user_agent TEXT)"
 )
+init_ai_blocker_tables(db, db_lock)
 MEETING_LOG_DIR = os.environ.get(
     "MEETING_LOG_DIR",
     os.path.join(os.path.dirname(os.path.abspath(db_path)), "meeting_logs")
@@ -118,6 +133,11 @@ def log_meeting_event(code, event, sid="", name="", email="", ip=None, user_agen
             "INSERT INTO meeting_logs (at, room, event, sid, name, email, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (now, code, event, sid, name, email, client_ip, ua),
         )
+    if client_ip:
+        blocker_cfg = get_room_blocker_config(db, db_lock, code)
+        if blocker_cfg["enabled"]:
+            sync_logged_ips(db, db_lock, code, auto_block=True)
+            apply_local_firewall_if_enabled([client_ip])
     if not app.testing:
         enqueue_meeting_log(MEETING_LOG_DIR, {
             "at": now,
@@ -327,6 +347,170 @@ def get_meeting_logs(code):
     }
 
 
+def _blocker_payload(code):
+    cfg = get_room_blocker_config(db, db_lock, code)
+    devices = sync_logged_ips(db, db_lock, code, auto_block=cfg["enabled"])
+    return {
+        "room": code,
+        "enabled": cfg["enabled"],
+        "require_verified": cfg["require_verified"],
+        "blocked_domains_count": len(AI_DOMAINS),
+        "devices": devices,
+        "ip_rules": build_ip_block_rules([d["ip"] for d in devices]),
+        "verify_token": room_blocker_token(app.config["SECRET_KEY"], code),
+    }
+
+
+def _notify_candidates_blocker(code, target_ip=None, target_sid=None):
+    payload = _blocker_payload(code)
+    by_ip = {d["ip"]: d for d in payload["devices"]}
+    scripts = {
+        "windows": f"/r/{code}/ai-blocker/script/windows",
+        "macos": f"/r/{code}/ai-blocker/script/macos",
+        "linux": f"/r/{code}/ai-blocker/script/linux",
+    }
+    for sid, c in list(clients.items()):
+        if c["code"] != code or c["host"]:
+            continue
+        if target_sid and sid != target_sid:
+            continue
+        if target_ip and c.get("ip") != target_ip:
+            continue
+        dev = by_ip.get(c.get("ip"), {})
+        status = dev.get("status", "unverified")
+        verified = status == "verified"
+        if payload["require_verified"] and not verified and c.get("admitted"):
+            socketio.emit(
+                "denied",
+                "AI Blocker verification is required to stay in this interview. Run the AirBind blocker script and rejoin.",
+                to=sid,
+            )
+            disconnect(sid, namespace="/")
+            continue
+        socketio.emit(
+            "ai_blocker_enforce",
+            {
+                "enabled": payload["enabled"],
+                "require_verified": payload["require_verified"],
+                "verified": verified,
+                "status": status,
+                "ip": c.get("ip", ""),
+                "blocked_domains_count": payload["blocked_domains_count"],
+                "scripts": scripts,
+            },
+            to=sid,
+        )
+
+
+@app.get("/r/<code>/ai-blocker")
+def get_ai_blocker(code):
+    if code not in rooms:
+        abort(404)
+    token = os.environ.get("METRICS_TOKEN")
+    auth_ok = bool(token and secrets.compare_digest(request.headers.get("Authorization", "").encode(), f"Bearer {token}".encode()))
+    host_ok = code in session.get("hosting", [])
+    if not (auth_ok or host_ok):
+        abort(403)
+    return _blocker_payload(code)
+
+
+@app.post("/r/<code>/ai-blocker")
+def update_ai_blocker(code):
+    if code not in rooms or code not in session.get("hosting", []):
+        abort(403)
+    token = session.get("csrf", "")
+    supplied = request.headers.get("X-CSRF")
+    if not token or not supplied or not secrets.compare_digest(token.encode(), supplied.encode()):
+        abort(403)
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        abort(400)
+    if "enabled" in data or "require_verified" in data:
+        set_room_blocker_config(
+            db,
+            db_lock,
+            code,
+            enabled=data.get("enabled"),
+            require_verified=data.get("require_verified"),
+        )
+    action = data.get("action")
+    if action == "block_all":
+        set_room_blocker_config(db, db_lock, code, enabled=True)
+        block_room_ips(db, db_lock, code)
+        audit(code, "ai_blocker_all", session.get("email", ""))
+    elif action == "block_ip":
+        target_ip = clean_text(data.get("ip", ""), 64)
+        if not target_ip:
+            abort(400)
+        block_room_ips(db, db_lock, code, target_ip=target_ip)
+        audit(code, "ai_blocker_ip", target_ip)
+    payload = _blocker_payload(code)
+    to_hosts(code, "ai_blocker_status", payload)
+    _notify_candidates_blocker(code, target_ip=target_ip if action == "block_ip" else None)
+    return payload
+
+
+@app.get("/r/<code>/ai-blocker/script/<platform>")
+def download_ai_blocker_script(code, platform):
+    if code not in rooms:
+        abort(404)
+    verify_url = url_for("verify_ai_blocker", code=code, _external=True)
+    token = room_blocker_token(app.config["SECRET_KEY"], code)
+    plat = platform.lower()
+    if plat == "windows":
+        content = build_windows_script(verify_url=verify_url, token=token, room_code=code)
+        return Response(
+            content,
+            mimetype="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="airbind-block-{code}.ps1"'},
+        )
+    if plat in ("linux", "macos"):
+        content = build_posix_script(os_kind=plat, verify_url=verify_url, token=token, room_code=code)
+        return Response(
+            content,
+            mimetype="text/x-shellscript; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="airbind-block-{code}.sh"'},
+        )
+    abort(404)
+
+
+@app.post("/r/<code>/ai-blocker/verify")
+def verify_ai_blocker(code):
+    if code not in rooms:
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        abort(400)
+    expected = room_blocker_token(app.config["SECRET_KEY"], code)
+    supplied_token = str(data.get("token", ""))
+    if not supplied_token or not secrets.compare_digest(expected.encode(), supplied_token.encode()):
+        abort(403)
+    client_ip = clean_text(data.get("ip") or get_client_ip(), 64)
+    os_name = clean_text(data.get("os_name", ""), 32)
+    hostname = clean_text(data.get("hostname", ""), 64)
+    method = clean_text(data.get("method", "airbind-device"), 48) or "airbind-device"
+    count = data.get("blocked_domains_count")
+    try:
+        count_int = int(count) if count is not None else len(AI_DOMAINS)
+    except (TypeError, ValueError):
+        count_int = len(AI_DOMAINS)
+    record_device_verification(
+        db,
+        db_lock,
+        code,
+        client_ip,
+        os_name=os_name,
+        hostname=hostname,
+        method=method,
+        blocked_domains_count=count_int,
+    )
+    audit(code, "ai_blocker_verified", client_ip)
+    payload = _blocker_payload(code)
+    to_hosts(code, "ai_blocker_status", payload)
+    _notify_candidates_blocker(code, target_ip=client_ip)
+    return {"verified": True, "ip": client_ip, "status": "verified"}
+
+
 @app.get("/r/<code>")
 def room(code):
     if code not in rooms:
@@ -444,6 +628,7 @@ def send_state(sid):
     if c["host"]:
         for s, w in members(c["code"], False).items():
             socketio.emit("knock", {"id": s, "name": w["name"], "email": w["email"]}, to=sid)
+        socketio.emit("ai_blocker_status", _blocker_payload(c["code"]), to=sid)
 
 
 def livekit_token(grant, identity="server", name=""):
@@ -527,6 +712,9 @@ def admit(sid):
     socketio.emit("peers", {"url": LIVEKIT_URL, "token": livekit_token(grant, sid, me["name"]), "hands": hands, "peers": peers}, to=sid)
     socketio.emit("peer_joined", {"id": sid, "name": me["name"], "host": me["host"]}, to=me["code"], include_self=False)
     send_state(sid)
+    if not me["host"]:
+        to_hosts(me["code"], "ai_blocker_status", _blocker_payload(me["code"]))
+        _notify_candidates_blocker(me["code"], target_sid=sid)
     log.info("admitted room=%s sid=%s", me["code"][:6], sid)
 
 
@@ -570,14 +758,24 @@ def on_join(data):
     if not host and email.lower() in banned[code]:
         audit(code, "blocked", email)
         return emit("denied", "The host removed you from this meeting.")
+    client_ip = get_client_ip()
+    user_agent = clean_text(request.headers.get("User-Agent", ""), 200)
+    blocker_cfg = get_room_blocker_config(db, db_lock, code)
+    if not host and blocker_cfg["require_verified"]:
+        devices = sync_logged_ips(db, db_lock, code, auto_block=blocker_cfg["enabled"])
+        verified = any(d["ip"] == client_ip and d["status"] == "verified" for d in devices)
+        if not verified:
+            log_meeting_event(code, "ai_blocker_denied", sid=request.sid, name=name, email=email, ip=client_ip, user_agent=user_agent)
+            to_hosts(code, "ai_blocker_status", _blocker_payload(code))
+            return emit("denied", "AI Blocker verification is required before joining this interview. Run the AirBind blocker script first.")
     clients[request.sid] = {
         "code": code,
         "name": name,
         "email": email,
         "host": host,
         "admitted": False,
-        "ip": get_client_ip(),
-        "user_agent": clean_text(request.headers.get("User-Agent", ""), 200),
+        "ip": client_ip,
+        "user_agent": user_agent,
     }
     if host:
         admit(request.sid)
@@ -585,6 +783,7 @@ def on_join(data):
         log_meeting_event(code, "waiting", sid=request.sid, name=name, email=email, ip=clients[request.sid]["ip"], user_agent=clients[request.sid]["user_agent"])
         emit("waiting")
         to_hosts(code, "knock", {"id": request.sid, "name": name, "email": email})
+        to_hosts(code, "ai_blocker_status", _blocker_payload(code))
 
 
 @socketio.on("decide")
