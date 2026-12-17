@@ -170,3 +170,34 @@ def enqueue_meeting_emails(code, join_url, passcode, scheduled_at, tz_name, atte
     except Exception as exc:
         log.warning("Celery/Redis unavailable (%s); invite emails not queued", exc)
         return {"queued": False, "reason": str(exc)}
+
+
+def write_meeting_log_file(log_dir, entry):
+    os.makedirs(log_dir, exist_ok=True)
+    path = os.path.join(log_dir, f"{entry['room']}.jsonl")
+    import json
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry) + "\n")
+    return path
+
+
+@celery_app.task(name="huddle.upload_meeting_log", bind=True, max_retries=3, default_retry_delay=10)
+def upload_meeting_log(self, log_dir, entry):
+    try:
+        return write_meeting_log_file(log_dir, entry)
+    except OSError as exc:
+        log.warning("Failed to write meeting log for %s: %s", entry.get("room"), exc)
+        raise self.retry(exc=exc)
+
+
+def enqueue_meeting_log(log_dir, entry):
+    try:
+        upload_meeting_log.delay(log_dir, entry)
+        return {"queued": True}
+    except Exception as exc:
+        log.debug("Celery unavailable for meeting log (%s); writing locally", exc)
+        try:
+            write_meeting_log_file(log_dir, entry)
+        except OSError as write_exc:
+            log.warning("Local meeting log write failed: %s", write_exc)
+        return {"queued": False}

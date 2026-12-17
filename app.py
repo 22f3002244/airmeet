@@ -20,7 +20,7 @@ from flask import Flask, abort, redirect, render_template, request, session, url
 from flask_socketio import SocketIO, disconnect, emit, join_room
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from tasks import enqueue_meeting_emails
+from tasks import enqueue_meeting_emails, enqueue_meeting_log
 
 app = Flask(__name__)
 if os.environ.get("HTTPS") == "1" and len(os.environ.get("SECRET_KEY", "")) < 32:
@@ -87,6 +87,48 @@ rooms.update({
 
 
 db.execute("CREATE TABLE IF NOT EXISTS audit (at REAL, room TEXT, event TEXT, email TEXT)")
+db.execute(
+    "CREATE TABLE IF NOT EXISTS meeting_logs "
+    "(id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, room TEXT, event TEXT, sid TEXT, name TEXT, email TEXT, ip TEXT, user_agent TEXT)"
+)
+MEETING_LOG_DIR = os.environ.get(
+    "MEETING_LOG_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(db_path)), "meeting_logs")
+    if db_path != ":memory:"
+    else os.path.join(os.environ.get("TMPDIR", "/tmp"), "huddle_meeting_logs"),
+)
+
+
+def get_client_ip():
+    if os.environ.get("TRUST_PROXY") == "1":
+        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if forwarded:
+            return clean_text(forwarded, 64)
+    return clean_text(request.remote_addr or "", 64)
+
+
+def log_meeting_event(code, event, sid="", name="", email="", ip=None, user_agent=None):
+    if event != "admitted" and not members(code):
+        return
+    now = time.time()
+    client_ip = clean_text(ip if ip is not None else get_client_ip(), 64)
+    ua = clean_text(user_agent if user_agent is not None else request.headers.get("User-Agent", ""), 200)
+    with db_lock:
+        db.execute(
+            "INSERT INTO meeting_logs (at, room, event, sid, name, email, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (now, code, event, sid, name, email, client_ip, ua),
+        )
+    if not app.testing:
+        enqueue_meeting_log(MEETING_LOG_DIR, {
+            "at": now,
+            "room": code,
+            "event": event,
+            "sid": sid,
+            "name": name,
+            "email": email,
+            "ip": client_ip,
+            "user_agent": ua,
+        })
 
 
 def audit(code, event, email=""):
@@ -261,6 +303,28 @@ def invite_attendees(code):
         join_url = url_for("room", code=code, _external=True) + (f"?passcode={passcode}" if passcode else "")
         enqueue_meeting_emails(code, join_url, passcode, meeting.get("scheduled_at"), meeting.get("timezone", "Asia/Kolkata"), added)
     return {"added": added, "total": len(meeting["attendees"])}
+
+
+@app.get("/r/<code>/logs")
+def get_meeting_logs(code):
+    token = os.environ.get("METRICS_TOKEN")
+    auth_ok = bool(token and secrets.compare_digest(request.headers.get("Authorization", "").encode(), f"Bearer {token}".encode()))
+    host_ok = code in session.get("hosting", [])
+    if not (auth_ok or host_ok):
+        abort(403)
+    with db_lock:
+        rows = db.execute(
+            "SELECT at, event, sid, name, email, ip, user_agent FROM meeting_logs WHERE room = ? ORDER BY at ASC",
+            (code,),
+        ).fetchall()
+    return {
+        "room": code,
+        "active_users": len(members(code)),
+        "logs": [
+            {"at": at, "event": ev, "sid": sid, "name": name, "email": email, "ip": ip, "user_agent": ua}
+            for at, ev, sid, name, email, ip, ua in rows
+        ],
+    }
 
 
 @app.get("/r/<code>")
@@ -452,6 +516,7 @@ def admit(sid):
         return
     me["admitted"] = True
     audit(me["code"], "admitted", me["email"])
+    log_meeting_event(me["code"], "admitted", sid=sid, name=me["name"], email=me["email"], ip=me.get("ip"), user_agent=me.get("user_agent"))
     live.add(me["code"])
     if not sweeping and not app.testing:
         sweeping.append(socketio.start_background_task(sweeper))
@@ -505,10 +570,19 @@ def on_join(data):
     if not host and email.lower() in banned[code]:
         audit(code, "blocked", email)
         return emit("denied", "The host removed you from this meeting.")
-    clients[request.sid] = {"code": code, "name": name, "email": email, "host": host, "admitted": False}
+    clients[request.sid] = {
+        "code": code,
+        "name": name,
+        "email": email,
+        "host": host,
+        "admitted": False,
+        "ip": get_client_ip(),
+        "user_agent": clean_text(request.headers.get("User-Agent", ""), 200),
+    }
     if host:
         admit(request.sid)
     else:
+        log_meeting_event(code, "waiting", sid=request.sid, name=name, email=email, ip=clients[request.sid]["ip"], user_agent=clients[request.sid]["user_agent"])
         emit("waiting")
         to_hosts(code, "knock", {"id": request.sid, "name": name, "email": email})
 
@@ -696,6 +770,7 @@ def on_disconnect(reason=None):
     me = clients.pop(request.sid, None)
     if me:
         if me["admitted"]:
+            log_meeting_event(me["code"], "left", sid=request.sid, name=me["name"], email=me["email"], ip=me.get("ip"), user_agent=me.get("user_agent"))
             emit("left", request.sid, to=me["code"])
             threading.Thread(target=livekit_remove, args=(me["code"], request.sid), daemon=True).start()
             rest = members(me["code"])

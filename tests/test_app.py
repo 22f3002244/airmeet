@@ -355,3 +355,32 @@ def test_all_error_pages_render(status_code, expected):
         body, code = Air.render_error(status_code)
         assert code == status_code
         assert expected in body.encode("utf-8")
+
+
+def test_active_meeting_logs_device_ips_and_host_access():
+    http, code = create()
+    host = join(code, http)
+    guest = join(code, email="guest@example.com")
+    guest_sid = got(host)["knock"]["id"]
+    host.emit("decide", {"id": guest_sid, "allow": True})
+    got(guest)
+    guest.disconnect()
+
+    res = http.get(f"/r/{code}/logs")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["room"] == code
+    assert data["active_users"] == 1
+    events = [entry["event"] for entry in data["logs"]]
+    assert events == ["admitted", "waiting", "admitted", "left"]
+    assert all(entry["ip"] == "127.0.0.1" for entry in data["logs"])
+    assert Air.app.test_client().get(f"/r/{code}/logs").status_code == 403
+
+
+def test_tasks_write_meeting_log_file(tmp_path):
+    import tasks
+    path = tasks.write_meeting_log_file(str(tmp_path), {"room": "abc-defg-hij", "event": "admitted", "ip": "10.0.0.5"})
+    assert os.path.exists(path)
+    with open(path, encoding="utf-8") as fh:
+        line = fh.read().strip()
+    assert '"ip": "10.0.0.5"' in line
